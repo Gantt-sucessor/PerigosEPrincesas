@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perigos &amp; Princesas — Fichas de Personagem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --parchment:#faf1ee;
+    --parchment-deep:#f3e2de;
+    --rose:#b85c7a;
+    --rose-soft:#e8c3ce;
+    --burgundy:#7a2e42;
+    --ink:#3a2226;
+    --ink-soft:#6b4b52;
+    --gold:#c39a5c;
+    --line:#d9b8bd;
+    --heart-fill:#c24b63;
+    --surface:#fffdfb;
+    --glow-1:#fff7f4;
+    --glow-2:#fdf0e9;
+    --shadow: 0 12px 30px -18px rgba(58,34,38,0.45);
+    color-scheme: light;
+  }
+  body.dark{
+    --parchment:#1c1418;
+    --parchment-deep:#241a1f;
+    --rose:#d98aa3;
+    --rose-soft:#4a2c35;
+    --burgundy:#e8b4c0;
+    --ink:#f3e6df;
+    --ink-soft:#c9a9b0;
+    --gold:#dcb87a;
+    --line:#4a2c35;
+    --heart-fill:#e2647e;
+    --surface:#2a1e23;
+    --glow-1:rgba(216,140,163,0.08);
+    --glow-2:rgba(196,120,90,0.06);
+    --shadow: 0 12px 34px -16px rgba(0,0,0,0.65);
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 10%, var(--glow-1) 0%, transparent 45%),
+      radial-gradient(circle at 90% 85%, var(--glow-2) 0%, transparent 40%),
+      var(--parchment);
+    color:var(--ink);
+    font-family:'EB Garamond', serif;
+    min-height:100vh;
+    padding-bottom:80px;
+    transition:background-color .25s ease, color .25s ease;
+  }
+  h1,h2,h3,.display{
+    font-family:'Cormorant Garamond', serif;
+    letter-spacing:.02em;
+  }
+  header.page-header{
+    text-align:center;
+    padding:38px 20px 22px;
+  }
+  header.page-header .eyebrow{
+    font-family:'EB Garamond', serif;
+    font-style:italic;
+    color:var(--ink-soft);
+    font-size:.95rem;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+  }
+  header.page-header h1{
+    margin:6px 0 4px;
+    font-size:2.6rem;
+    font-weight:700;
+    color:var(--burgundy);
+  }
+  .flourish{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    color:var(--rose);
+    margin:8px auto 0;
+    width:min(420px,80%);
+  }
+  .flourish .rule{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--rose),transparent);}
+  .flourish svg{width:20px;height:20px;flex:none;}
+
+  .tabbar{
+    max-width:1080px;
+    margin:0 auto;
+    padding:0 20px;
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .tab{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--parchment-deep);
+    border:1px solid var(--line);
+    border-bottom:none;
+    padding:10px 14px;
+    border-radius:10px 10px 0 0;
+    cursor:pointer;
+    color:var(--ink-soft);
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    font-size:1.05rem;
+    transition:background .15s, color .15s;
+  }
+  .tab.active{
+    background:var(--parchment);
+    color:var(--burgundy);
+    box-shadow:0 -2px 0 var(--rose) inset;
+  }
+  .tab .del{
+    font-family:'EB Garamond', serif;
+    font-weight:400;
+    font-size:.85rem;
+    color:var(--ink-soft);
+    opacity:.6;
+    padding:0 2px;
+  }
+  .tab .del:hover{opacity:1;color:var(--burgundy);}
+  .add-tab{
+    background:transparent;
+    border:1px dashed var(--rose);
+    color:var(--burgundy);
+    border-radius:10px 10px 0 0;
+    padding:10px 16px;
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    cursor:pointer;
+    font-size:1.05rem;
+  }
+  .add-tab:hover{background:var(--rose-soft);}
+
+  main{
+    max-width:1080px;
+    margin:0 auto;
+    padding:0 20px;
+  }
+  .sheet{
+    display:none;
+    background:var(--parchment);
+    border:1px solid var(--line);
+    border-radius:2px 14px 14px 14px;
+    box-shadow:var(--shadow);
+    padding:34px clamp(18px,4vw,44px) 40px;
+  }
+  .sheet.active{display:block;}
+
+  .card-frame{
+    border:1px solid var(--rose-soft);
+    outline:1px solid var(--rose-soft);
+    outline-offset:6px;
+    border-radius:4px;
+    padding:24px clamp(14px,3vw,30px);
+  }
+
+  section.block{
+    margin-top:30px;
+    padding-top:24px;
+    border-top:1px solid var(--line);
+  }
+  section.block:first-of-type{margin-top:0;padding-top:0;border-top:none;}
+  section.block h2{
+    color:var(--burgundy);
+    font-size:1.5rem;
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  section.block h2 svg{width:20px;height:20px;color:var(--rose);flex:none;}
+
+  label.field{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    font-size:.82rem;
+    color:var(--ink-soft);
+    letter-spacing:.03em;
+    text-transform:uppercase;
+  }
+  input[type=text],input[type=number],textarea{
+    font-family:'EB Garamond', serif;
+    font-size:1.08rem;
+    color:var(--ink);
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px 10px;
+    width:100%;
+  }
+  input[type=number]{width:80px;text-align:center;}
+  input:focus,textarea:focus{
+    outline:2px solid var(--rose);
+    outline-offset:1px;
+    border-color:var(--rose);
+  }
+  textarea{resize:vertical;min-height:52px;}
+
+  .grid-2{display:grid;grid-template-columns:2fr 1fr;gap:16px;}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .grid-auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;}
+  @media (max-width:640px){ .grid-2,.grid-3{grid-template-columns:1fr;} }
+
+  .attr-row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;}
+  .attr-item{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+  }
+  .attr-item span{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);}
+  .attr-circle{
+    width:64px;height:64px;border-radius:50%;
+    border:2px solid var(--rose);
+    display:flex;align-items:center;justify-content:center;
+    background:var(--surface);
+  }
+  .attr-circle input{border:none;background:transparent;width:100%;text-align:center;font-size:1.3rem;font-family:'Cormorant Garamond',serif;font-weight:700;color:var(--burgundy);padding:0;}
+  .attr-circle input::-webkit-outer-spin-button,
+  .attr-circle input::-webkit-inner-spin-button{
+    -webkit-appearance:none;
+    margin:0;
+  }
+  .attr-circle input[type=number]{
+    -moz-appearance:textfield;
+    appearance:textfield;
+  }
+  .virtue-armor-grid{
+    display:flex;
+    gap:28px;
+    align-items:stretch;
+    flex-wrap:wrap;
+  }
+  .virtue-col{flex:1 1 260px;}
+  .virtue-col h2,.armor-card h2{
+    color:var(--burgundy);
+    font-size:1.5rem;
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .virtue-col h2 svg,.armor-card h2 svg{width:20px;height:20px;color:var(--rose);flex:none;}
+  .armor-card{
+    flex:0 0 auto;
+    border:1px solid var(--rose-soft);
+    border-radius:14px;
+    padding:18px 26px;
+    background:var(--parchment-deep);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-width:140px;
+  }
+  .armor-card h2{font-size:1.15rem;margin-bottom:12px;white-space:nowrap;}
+  @media (max-width:640px){
+    .armor-card{width:100%;}
+  }
+  .btn{
+    font-family:'EB Garamond', serif;
+    border:1px solid var(--rose);
+    background:transparent;
+    color:var(--burgundy);
+    padding:7px 14px;
+    border-radius:20px;
+    cursor:pointer;
+    font-size:.9rem;
+    transition:background .15s,color .15s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:var(--rose);color:#fff;}
+  .btn.small{padding:4px 10px;font-size:.8rem;}
+  .btn.ghost{border-style:dashed;}
+
+  .heart-track{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .hearts{display:flex;gap:4px;}
+  .heart-icon{width:26px;height:26px;color:var(--line);}
+  .heart-icon.filled{color:var(--heart-fill);}
+
+  .checks{display:flex;gap:22px;flex-wrap:wrap;}
+  .check-item{display:flex;align-items:center;gap:8px;font-size:.98rem;}
+  .check-item input{width:18px;height:18px;accent-color:var(--burgundy);}
+
+  .dice-row{display:flex;gap:14px;flex-wrap:wrap;}
+  .die{
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);
+  }
+  .die span{font-size:.75rem;color:var(--ink-soft);text-transform:uppercase;}
+  .die input{width:18px;height:18px;accent-color:var(--gold);}
+
+  .rows{display:flex;flex-direction:column;gap:10px;}
+  .row-line{display:flex;gap:8px;align-items:flex-start;}
+  .row-line textarea,.row-line input{flex:1;}
+  .row-line .btn{margin-top:2px;}
+
+  table.armas{width:100%;border-collapse:collapse;margin-top:4px;}
+  table.armas th{
+    text-align:left;font-size:.78rem;text-transform:uppercase;color:var(--ink-soft);
+    padding:4px 8px;border-bottom:1px solid var(--line);
+  }
+  table.armas td{padding:6px 8px;border-bottom:1px solid var(--line);}
+  table.armas input{width:100%;}
+  table.armas td.actions{width:40px;text-align:center;}
+
+  .item-row{display:flex;gap:8px;align-items:center;}
+  .item-row select{
+    font-family:'EB Garamond',serif;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--surface);
+  }
+
+  .dom-level{
+    border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px;background:var(--surface);
+  }
+  .dom-level .head{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .dom-level .head input[type=checkbox]{width:18px;height:18px;accent-color:var(--burgundy);}
+  .dom-level .head b{color:var(--burgundy);font-family:'Cormorant Garamond',serif;font-size:1.1rem;}
+
+  .hint{font-size:.82rem;color:var(--ink-soft);margin:2px 0 12px;font-style:italic;}
+
+  footer{
+    text-align:center;color:var(--ink-soft);font-size:.85rem;padding:30px 20px 10px;
+  }
+
+  .theme-toggle{
+    position:fixed;
+    top:18px;
+    right:18px;
+    z-index:20;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--parchment-deep);
+    border:1px solid var(--rose);
+    color:var(--burgundy);
+    padding:8px 14px;
+    border-radius:20px;
+    cursor:pointer;
+    font-family:'EB Garamond', serif;
+    font-size:.85rem;
+    box-shadow:var(--shadow);
+    transition:background .2s,color .2s;
+  }
+  .theme-toggle:hover{background:var(--rose);color:#fff;}
+  .theme-toggle svg{width:16px;height:16px;flex:none;}
+  .theme-toggle .icon-dark{display:none;}
+  body.dark .theme-toggle .icon-light{display:none;}
+  body.dark .theme-toggle .icon-dark{display:inline-flex;}
+  @media (max-width:520px){
+    .theme-toggle{ top:10px; right:10px; padding:7px 11px; font-size:.78rem; }
+  }
+
+  /* template only holds structure, never shown itself */
+  #sheet-template{display:none !important;}
+</style>
+</head>
+<body>
+
+<button type="button" class="theme-toggle" id="themeToggle">
+  <svg class="icon-light" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V2m0 20v-2M4 12H2m20 0h-2M5.6 5.6L4.2 4.2m15.6 15.6-1.4-1.4M5.6 18.4l-1.4 1.4M18.4 5.6l1.4-1.4M12 7a5 5 0 100 10 5 5 0 000-10z"/></svg>
+  <svg class="icon-dark" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 14.9A8.6 8.6 0 019.1 3.3a.7.7 0 00-.9-.9A10 10 0 1021.6 15.8a.7.7 0 00-.9-.9z"/></svg>
+  <span class="toggle-label">Modo escuro</span>
+</button>
+
+<header class="page-header">
+  <div class="eyebrow">Um jogo de contos, coragem e coração</div>
+  <h1>Perigos &amp; Princesas</h1>
+  <div class="flourish">
+    <span class="rule"></span>
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-10-9.3C.5 8 2.3 4.5 6 4.5c2.2 0 3.7 1.3 4.5 2.6.8-1.3 2.3-2.6 4.5-2.6 3.7 0 5.5 3.5 4 7.2C19.5 16.4 12 21 12 21z"/></svg>
+    <span class="rule"></span>
+  </div>
+</header>
+
+<div class="tabbar" id="tabbar">
+  <!-- tabs injetadas via JS -->
+  <button class="add-tab" id="addTabBtn" type="button">+ Nova ficha</button>
+</div>
+
+<main id="sheetsContainer">
+  <!-- fichas injetadas via JS -->
+</main>
+
+<footer>Preencha, edite e crie quantas fichas quiser — tudo fica salvo neste navegador, neste dispositivo.</footer>
+
+<!-- ===================== TEMPLATE DE UMA FICHA ===================== -->
+<template id="sheet-template">
+  <div class="sheet">
+    <div class="card-frame">
+
+      <section class="block">
+        <h2>Identidade</h2>
+        <div class="grid-2">
+          <label class="field">Meu nome
+            <input type="text" class="f-nome" placeholder="Nome da personagem">
+          </label>
+          <label class="field">Vestida como
+            <input type="text" class="f-veste" placeholder="Como você está vestida">
+          </label>
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          <label class="field">Meu Dom (descrição breve)
+            <input type="text" class="f-dom" placeholder="Ex: falar com pássaros">
+          </label>
+          <label class="field">Dinheiro
+            <input type="text" class="f-dinheiro" placeholder="0">
+          </label>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="virtue-armor-grid">
+          <div class="virtue-col">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 10l-5 4.3L17.5 21 12 17.3 6.5 21 8 14.3 3 10l6.6-1.4z"/></svg>
+              Virtudes
+            </h2>
+            <div class="attr-row">
+              <div class="attr-item">
+                <div class="attr-circle"><input type="number" class="f-attr" data-attr="determinacao" value="8"></div>
+                <span>Determinação</span>
+              </div>
+              <div class="attr-item">
+                <div class="attr-circle"><input type="number" class="f-attr" data-attr="graca" value="8"></div>
+                <span>Graça</span>
+              </div>
+              <div class="attr-item">
+                <div class="attr-circle"><input type="number" class="f-attr" data-attr="astucia" value="8"></div>
+                <span>Astúcia</span>
+              </div>
+            </div>
+          </div>
+          <div class="armor-card">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 3v6c0 5-3.4 8.7-7 11-3.6-2.3-7-6-7-11V5z"/></svg>
+              Armadura
+            </h2>
+            <div class="attr-item">
+              <div class="attr-circle"><input type="number" class="f-armadura" value="0"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Pontos de Coração</h2>
+        <div class="heart-track">
+          <label class="field" style="flex:none;">Máximo
+            <input type="number" class="f-coracao-max" value="4">
+          </label>
+          <label class="field" style="flex:none;">Atual
+            <input type="number" class="f-coracao-atual" value="4">
+          </label>
+        </div>
+        <div class="hint">Marque as Aflições e o Trauma conforme sua personagem sofre na aventura.</div>
+        <div class="checks" style="margin-top:8px;">
+          <label class="check-item"><input type="checkbox" class="f-afl-cansada"> Cansada <span class="hint" style="margin:0;">(Determinação)</span></label>
+          <label class="check-item"><input type="checkbox" class="f-afl-ferida"> Ferida <span class="hint" style="margin:0;">(Graça)</span></label>
+          <label class="check-item"><input type="checkbox" class="f-afl-confusa"> Confusa <span class="hint" style="margin:0;">(Determinação)</span></label>
+        </div>
+        <div class="checks" style="margin-top:14px;">
+          <span style="font-size:.9rem;color:var(--ink-soft);">Trauma:</span>
+          <label class="check-item"><input type="checkbox" class="f-trauma"> 1</label>
+          <label class="check-item"><input type="checkbox" class="f-trauma"> 2</label>
+          <label class="check-item"><input type="checkbox" class="f-trauma"> 3</label>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Talentos</h2>
+        <div class="rows f-talentos-list">
+          <div class="row-line">
+            <input type="text" placeholder="Descreva um talento">
+            <button type="button" class="btn small remove-row">✕</button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost small add-talento" style="margin-top:10px;">+ Adicionar talento</button>
+      </section>
+
+      <section class="block">
+        <h2>Dados de Coração</h2>
+        <div class="hint">Um d4 por nível. Use para curar durante um piquenique ou para ajudar o teste falho de uma amiga. Reabastecem ao Descansar.</div>
+        <div class="dice-row">
+          <label class="die"><span>1</span><input type="checkbox" class="f-dc"></label>
+          <label class="die"><span>2</span><input type="checkbox" class="f-dc"></label>
+          <label class="die"><span>3</span><input type="checkbox" class="f-dc"></label>
+          <label class="die"><span>4</span><input type="checkbox" class="f-dc"></label>
+          <label class="die"><span>extra</span><input type="checkbox" class="f-dc"></label>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Minhas Coisas</h2>
+        <div class="hint">Carregar mais do que sua Determinação deixa você Cansada. Itens minúsculos não contam; itens volumosos contam como dois.</div>
+        <div class="rows f-itens-list">
+          <div class="item-row">
+            <input type="text" placeholder="Nome do item">
+            <select>
+              <option value="1">Normal</option>
+              <option value="2">Volumoso (2)</option>
+            </select>
+            <button type="button" class="btn small remove-row">✕</button>
+          </div>
+        </div>
+        <button type="button" class="btn ghost small add-item" style="margin-top:10px;">+ Adicionar item</button>
+      </section>
+
+      <section class="block">
+        <h2>Armas</h2>
+        <table class="armas">
+          <thead><tr><th>Arma</th><th>Dado de Dano</th><th></th></tr></thead>
+          <tbody class="f-armas-list">
+            <tr>
+              <td><input type="text" placeholder="Ex: Espada curta"></td>
+              <td><input type="text" placeholder="Ex: d6"></td>
+              <td class="actions"><button type="button" class="btn small remove-row">✕</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <button type="button" class="btn ghost small add-arma" style="margin-top:10px;">+ Adicionar arma</button>
+      </section>
+
+      <section class="block">
+        <h2>Meu Dom</h2>
+        <div class="hint">Um Dado de Dom (d6) por nível. Escolha quantos rolar para usar Habilidades Especiais. Em 1-2-3 pode rolar de novo; em 4-5-6 o dado é gasto até Descansar. Rolar o dobro nos Dados de Dom causa um Acidente.</div>
+        <div class="dice-row">
+          <label class="die"><span>1</span><input type="checkbox" class="f-dd"></label>
+          <label class="die"><span>2</span><input type="checkbox" class="f-dd"></label>
+          <label class="die"><span>3</span><input type="checkbox" class="f-dd"></label>
+          <label class="die"><span>4</span><input type="checkbox" class="f-dd"></label>
+          <label class="die"><span>extra</span><input type="checkbox" class="f-dd"></label>
+        </div>
+
+        <label class="field" style="margin-top:18px;">Habilidades Inatas (use a qualquer momento)
+          <textarea class="f-habilidades-inatas" placeholder="Descreva as habilidades inatas..."></textarea>
+        </label>
+
+        <div style="margin-top:16px;">
+          <div class="dom-level">
+            <div class="head"><input type="checkbox" class="f-nivel"><b>Nível 1</b></div>
+            <textarea class="f-nivel-texto" placeholder="Habilidade especial de nível 1..."></textarea>
+          </div>
+          <div class="dom-level">
+            <div class="head"><input type="checkbox" class="f-nivel"><b>Nível 2</b></div>
+            <textarea class="f-nivel-texto" placeholder="Habilidade especial de nível 2..."></textarea>
+          </div>
+          <div class="dom-level">
+            <div class="head"><input type="checkbox" class="f-nivel"><b>Nível 3</b></div>
+            <textarea class="f-nivel-texto" placeholder="Habilidade especial de nível 3..."></textarea>
+          </div>
+          <div class="dom-level">
+            <div class="head"><input type="checkbox" class="f-nivel"><b>Nível 4</b></div>
+            <textarea class="f-nivel-texto" placeholder="Habilidade especial de nível 4..."></textarea>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</template>
+
+<!-- ===================== TEMPLATES DE LINHAS DINÂMICAS ===================== -->
+<template id="row-talento-template">
+  <div class="row-line">
+    <input type="text" placeholder="Descreva um talento">
+    <button type="button" class="btn small remove-row">✕</button>
+  </div>
+</template>
+
+<template id="row-item-template">
+  <div class="item-row">
+    <input type="text" placeholder="Nome do item">
+    <select>
+      <option value="1">Normal</option>
+      <option value="2">Volumoso (2)</option>
+    </select>
+    <button type="button" class="btn small remove-row">✕</button>
+  </div>
+</template>
+
+<template id="row-arma-template">
+  <tr>
+    <td><input type="text" placeholder="Ex: Espada curta"></td>
+    <td><input type="text" placeholder="Ex: d6"></td>
+    <td class="actions"><button type="button" class="btn small remove-row">✕</button></td>
+  </tr>
+</template>
+
+<script>
+(function(){
+  const themeToggle = document.getElementById('themeToggle');
+  const toggleLabel = themeToggle.querySelector('.toggle-label');
+
+  function setDark(isDark){
+    document.body.classList.toggle('dark', isDark);
+    toggleLabel.textContent = isDark ? 'Modo claro' : 'Modo escuro';
+  }
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setDark(prefersDark);
+  themeToggle.addEventListener('click', ()=>{
+    setDark(!document.body.classList.contains('dark'));
+  });
+
+  const tabbar = document.getElementById('tabbar');
+  const addTabBtn = document.getElementById('addTabBtn');
+  const container = document.getElementById('sheetsContainer');
+  const sheetTpl = document.getElementById('sheet-template');
+  const rowTalentoTpl = document.getElementById('row-talento-template');
+  const rowItemTpl = document.getElementById('row-item-template');
+  const rowArmaTpl = document.getElementById('row-arma-template');
+
+  let counter = 0;
+
+  function wireRemovable(container, tplId){
+    container.querySelectorAll('.remove-row').forEach(btn=>{
+      if(btn.dataset.wired) return;
+      btn.dataset.wired = '1';
+      btn.addEventListener('click', ()=>{
+        const rowsHost = container;
+        if(rowsHost.children.length > 1){
+          btn.closest(tplId === 'row-arma-template' ? 'tr' : '.row-line, .item-row').remove();
+        }
+      });
+    });
+  }
+
+  function wireAdd(button, host, template, rowSelector){
+    button.addEventListener('click', ()=>{
+      const clone = template.content.cloneNode(true);
+      host.appendChild(clone);
+      wireRemovable(host, template.id);
+    });
+  }
+
+  function createSheet(name){
+    counter++;
+    const id = 'sheet-' + counter;
+
+    // tab
+    const tab = document.createElement('button');
+    tab.className = 'tab active';
+    tab.type = 'button';
+    tab.dataset.target = id;
+    tab.innerHTML = `<span class="tab-label">${name}</span><span class="del" title="Excluir ficha">✕</span>`;
+    tabbar.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tabbar.insertBefore(tab, addTabBtn);
+
+    // sheet
+    const sheetClone = sheetTpl.content.cloneNode(true);
+    const sheetEl = sheetClone.querySelector('.sheet');
+    sheetEl.id = id;
+    container.querySelectorAll('.sheet').forEach(s=>s.classList.remove('active'));
+    sheetEl.classList.add('active');
+    container.appendChild(sheetClone);
+
+    const mountedSheet = document.getElementById(id);
+
+    // name field <-> tab label
+    const nomeInput = mountedSheet.querySelector('.f-nome');
+    nomeInput.value = name;
+    nomeInput.addEventListener('input', ()=>{
+      tab.querySelector('.tab-label').textContent = nomeInput.value.trim() || 'Sem nome';
+    });
+
+    // dynamic rows wiring
+    const talentosHost = mountedSheet.querySelector('.f-talentos-list');
+    wireRemovable(talentosHost, 'row-talento-template');
+    wireAdd(mountedSheet.querySelector('.add-talento'), talentosHost, rowTalentoTpl);
+
+    const itensHost = mountedSheet.querySelector('.f-itens-list');
+    wireRemovable(itensHost, 'row-item-template');
+    wireAdd(mountedSheet.querySelector('.add-item'), itensHost, rowItemTpl);
+
+    const armasHost = mountedSheet.querySelector('.f-armas-list');
+    wireRemovable(armasHost, 'row-arma-template');
+    wireAdd(mountedSheet.querySelector('.add-arma'), armasHost, rowArmaTpl);
+
+
+    // tab click / delete
+    tab.addEventListener('click', (e)=>{
+      if(e.target.classList.contains('del')){
+        if(tabbar.querySelectorAll('.tab').length <= 1){
+          alert('Mantenha pelo menos uma ficha, ou crie outra antes de excluir esta.');
+          return;
+        }
+        const wasActive = tab.classList.contains('active');
+        tab.remove();
+        mountedSheet.remove();
+        if(wasActive){
+          const firstTab = tabbar.querySelector('.tab');
+          if(firstTab){
+            firstTab.classList.add('active');
+            document.getElementById(firstTab.dataset.target).classList.add('active');
+          }
+        }
+        return;
+      }
+      tabbar.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      container.querySelectorAll('.sheet').forEach(s=>s.classList.remove('active'));
+      tab.classList.add('active');
+      mountedSheet.classList.add('active');
+    });
+
+    return mountedSheet;
+  }
+
+  addTabBtn.addEventListener('click', ()=>{
+    createSheet('Nova Personagem');
+  });
+
+  // primeira ficha ao carregar
+  createSheet('Minha Personagem');
+})();
+</script>
+
+</body>
+</html>
