@@ -324,6 +324,60 @@
 
   .hint{font-size:.82rem;color:var(--ink-soft);margin:2px 0 12px;font-style:italic;}
 
+  .portrait-row{
+    display:flex;
+    gap:32px;
+    flex-wrap:wrap;
+  }
+  .portrait-item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+  }
+  .portrait-frame{
+    width:150px;
+    height:190px;
+    border-radius:22px;
+    border:3px solid var(--gold);
+    outline:1px solid var(--rose-soft);
+    outline-offset:4px;
+    background:var(--surface);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    position:relative;
+    cursor:pointer;
+    transition:border-color .15s;
+  }
+  .portrait-frame:hover{border-color:var(--rose);}
+  .portrait-frame img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:none;
+  }
+  .portrait-frame.has-photo img{display:block;}
+  .portrait-frame.has-photo .portrait-placeholder{display:none;}
+  .portrait-placeholder{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    color:var(--ink-soft);
+    font-size:.8rem;
+    text-align:center;
+    padding:0 10px;
+  }
+  .portrait-placeholder svg{width:26px;height:26px;color:var(--rose);}
+  .portrait-label{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    color:var(--burgundy);
+    font-size:1rem;
+  }
+
   footer{
     text-align:center;color:var(--ink-soft);font-size:.85rem;padding:30px 20px 10px;
   }
@@ -411,6 +465,36 @@
           <label class="field">Dinheiro
             <input type="text" class="f-dinheiro" placeholder="0">
           </label>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Retratos</h2>
+        <div class="portrait-row">
+          <div class="portrait-item">
+            <label class="portrait-frame">
+              <img class="f-foto-personagem-img" alt="Foto da personagem">
+              <span class="portrait-placeholder">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 10l-5 4.3L17.5 21 12 17.3 6.5 21 8 14.3 3 10l6.6-1.4z"/></svg>
+                <span>Adicionar foto</span>
+              </span>
+              <input type="file" accept="image/*" class="f-foto-personagem-input" hidden>
+            </label>
+            <span class="portrait-label">Personagem</span>
+            <button type="button" class="btn small ghost remove-photo" data-target="personagem">Remover foto</button>
+          </div>
+          <div class="portrait-item">
+            <label class="portrait-frame">
+              <img class="f-foto-fada-img" alt="Foto da fada madrinha">
+              <span class="portrait-placeholder">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 10l-5 4.3L17.5 21 12 17.3 6.5 21 8 14.3 3 10l6.6-1.4z"/></svg>
+                <span>Adicionar foto</span>
+              </span>
+              <input type="file" accept="image/*" class="f-foto-fada-input" hidden>
+            </label>
+            <span class="portrait-label">Fada Madrinha</span>
+            <button type="button" class="btn small ghost remove-photo" data-target="fada">Remover foto</button>
+          </div>
         </div>
       </section>
 
@@ -594,6 +678,8 @@
 
 <script>
 (function(){
+  const STORAGE_KEY = 'perigosPrincesasFichasV1';
+
   const themeToggle = document.getElementById('themeToggle');
   const toggleLabel = themeToggle.querySelector('.toggle-label');
 
@@ -601,11 +687,6 @@
     document.body.classList.toggle('dark', isDark);
     toggleLabel.textContent = isDark ? 'Modo claro' : 'Modo escuro';
   }
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  setDark(prefersDark);
-  themeToggle.addEventListener('click', ()=>{
-    setDark(!document.body.classList.contains('dark'));
-  });
 
   const tabbar = document.getElementById('tabbar');
   const addTabBtn = document.getElementById('addTabBtn');
@@ -616,59 +697,261 @@
   const rowArmaTpl = document.getElementById('row-arma-template');
 
   let counter = 0;
+  let saveTimer = null;
 
-  function wireRemovable(container, tplId){
-    container.querySelectorAll('.remove-row').forEach(btn=>{
+  function scheduleSave(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveAll, 350);
+  }
+
+  function wireRemovable(hostEl, tplId){
+    hostEl.querySelectorAll('.remove-row').forEach(btn=>{
       if(btn.dataset.wired) return;
       btn.dataset.wired = '1';
       btn.addEventListener('click', ()=>{
-        const rowsHost = container;
-        if(rowsHost.children.length > 1){
+        if(hostEl.children.length > 1){
           btn.closest(tplId === 'row-arma-template' ? 'tr' : '.row-line, .item-row').remove();
+          scheduleSave();
         }
       });
     });
   }
 
-  function wireAdd(button, host, template, rowSelector){
+  function addRowAndWire(hostEl, template){
+    const clone = template.content.cloneNode(true);
+    hostEl.appendChild(clone);
+    wireRemovable(hostEl, template.id);
+    return hostEl.lastElementChild;
+  }
+
+  function wireAdd(button, hostEl, template){
     button.addEventListener('click', ()=>{
-      const clone = template.content.cloneNode(true);
-      host.appendChild(clone);
-      wireRemovable(host, template.id);
+      addRowAndWire(hostEl, template);
+      scheduleSave();
     });
   }
 
-  function createSheet(name){
+  function resizePhoto(file, maxDim, quality, cb){
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let w = img.width, h = img.height;
+        if(w > h && w > maxDim){ h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else if(h >= w && h > maxDim){ w = Math.round(w * (maxDim / h)); h = maxDim; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function wirePortrait(sheetEl, inputSel, imgSel){
+    const input = sheetEl.querySelector(inputSel);
+    const img = sheetEl.querySelector(imgSel);
+    const frame = img.closest('.portrait-frame');
+    input.addEventListener('change', ()=>{
+      const file = input.files && input.files[0];
+      if(!file) return;
+      resizePhoto(file, 520, 0.85, (dataUrl)=>{
+        img.src = dataUrl;
+        frame.classList.add('has-photo');
+        scheduleSave();
+      });
+      input.value = '';
+    });
+  }
+
+  function wireRemovePhoto(sheetEl){
+    sheetEl.querySelectorAll('.remove-photo').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const target = btn.dataset.target; // 'personagem' | 'fada'
+        const img = sheetEl.querySelector('.f-foto-' + target + '-img');
+        const frame = img.closest('.portrait-frame');
+        img.removeAttribute('src');
+        frame.classList.remove('has-photo');
+        scheduleSave();
+      });
+    });
+  }
+
+  // ---------- serialização ----------
+  function serializeSheet(sheetEl){
+    const talentos = Array.from(sheetEl.querySelectorAll('.f-talentos-list input')).map(i => i.value);
+    const itens = Array.from(sheetEl.querySelectorAll('.f-itens-list .item-row')).map(row => ({
+      nome: row.querySelector('input').value,
+      peso: row.querySelector('select').value
+    }));
+    const armas = Array.from(sheetEl.querySelectorAll('.f-armas-list tr')).map(row => {
+      const inputs = row.querySelectorAll('input');
+      return { nome: inputs[0].value, dano: inputs[1].value };
+    });
+    const niveis = Array.from(sheetEl.querySelectorAll('.dom-level')).map(lvl => ({
+      marcado: lvl.querySelector('.f-nivel').checked,
+      texto: lvl.querySelector('.f-nivel-texto').value
+    }));
+    const attrs = {};
+    sheetEl.querySelectorAll('.f-attr').forEach(inp => { attrs[inp.dataset.attr] = inp.value; });
+
+    const fotoPersonagemImg = sheetEl.querySelector('.f-foto-personagem-img');
+    const fotoFadaImg = sheetEl.querySelector('.f-foto-fada-img');
+
+    return {
+      nome: sheetEl.querySelector('.f-nome').value,
+      veste: sheetEl.querySelector('.f-veste').value,
+      dom: sheetEl.querySelector('.f-dom').value,
+      dinheiro: sheetEl.querySelector('.f-dinheiro').value,
+      attrs,
+      armadura: sheetEl.querySelector('.f-armadura').value,
+      coracaoMax: sheetEl.querySelector('.f-coracao-max').value,
+      coracaoAtual: sheetEl.querySelector('.f-coracao-atual').value,
+      aflicoes: {
+        cansada: sheetEl.querySelector('.f-afl-cansada').checked,
+        ferida: sheetEl.querySelector('.f-afl-ferida').checked,
+        confusa: sheetEl.querySelector('.f-afl-confusa').checked
+      },
+      trauma: Array.from(sheetEl.querySelectorAll('.f-trauma')).map(c => c.checked),
+      talentos,
+      dadosCoracao: Array.from(sheetEl.querySelectorAll('.f-dc')).map(c => c.checked),
+      itens,
+      armas,
+      dadosDom: Array.from(sheetEl.querySelectorAll('.f-dd')).map(c => c.checked),
+      habilidadesInatas: sheetEl.querySelector('.f-habilidades-inatas').value,
+      niveis,
+      fotoPersonagem: fotoPersonagemImg.src && fotoPersonagemImg.src.startsWith('data:') ? fotoPersonagemImg.src : null,
+      fotoFada: fotoFadaImg.src && fotoFadaImg.src.startsWith('data:') ? fotoFadaImg.src : null
+    };
+  }
+
+  function populateSheet(sheetEl, data){
+    sheetEl.querySelector('.f-nome').value = data.nome || '';
+    sheetEl.querySelector('.f-veste').value = data.veste || '';
+    sheetEl.querySelector('.f-dom').value = data.dom || '';
+    sheetEl.querySelector('.f-dinheiro').value = data.dinheiro || '';
+    sheetEl.querySelectorAll('.f-attr').forEach(inp=>{
+      const key = inp.dataset.attr;
+      if(data.attrs && data.attrs[key] !== undefined) inp.value = data.attrs[key];
+    });
+    sheetEl.querySelector('.f-armadura').value = data.armadura ?? 0;
+    sheetEl.querySelector('.f-coracao-max').value = data.coracaoMax ?? 4;
+    sheetEl.querySelector('.f-coracao-atual').value = data.coracaoAtual ?? 4;
+    if(data.aflicoes){
+      sheetEl.querySelector('.f-afl-cansada').checked = !!data.aflicoes.cansada;
+      sheetEl.querySelector('.f-afl-ferida').checked = !!data.aflicoes.ferida;
+      sheetEl.querySelector('.f-afl-confusa').checked = !!data.aflicoes.confusa;
+    }
+    const traumaEls = sheetEl.querySelectorAll('.f-trauma');
+    (data.trauma || []).forEach((v,i) => { if(traumaEls[i]) traumaEls[i].checked = !!v; });
+
+    const dcEls = sheetEl.querySelectorAll('.f-dc');
+    (data.dadosCoracao || []).forEach((v,i) => { if(dcEls[i]) dcEls[i].checked = !!v; });
+
+    const ddEls = sheetEl.querySelectorAll('.f-dd');
+    (data.dadosDom || []).forEach((v,i) => { if(ddEls[i]) ddEls[i].checked = !!v; });
+
+    sheetEl.querySelector('.f-habilidades-inatas').value = data.habilidadesInatas || '';
+
+    const nivelBlocks = sheetEl.querySelectorAll('.dom-level');
+    (data.niveis || []).forEach((n,i) => {
+      if(nivelBlocks[i]){
+        nivelBlocks[i].querySelector('.f-nivel').checked = !!n.marcado;
+        nivelBlocks[i].querySelector('.f-nivel-texto').value = n.texto || '';
+      }
+    });
+
+    const talentosHost = sheetEl.querySelector('.f-talentos-list');
+    talentosHost.innerHTML = '';
+    const talentos = (data.talentos && data.talentos.length) ? data.talentos : [''];
+    talentos.forEach(t => {
+      const row = addRowAndWire(talentosHost, rowTalentoTpl);
+      row.querySelector('input').value = t;
+    });
+
+    const itensHost = sheetEl.querySelector('.f-itens-list');
+    itensHost.innerHTML = '';
+    const itens = (data.itens && data.itens.length) ? data.itens : [{nome:'', peso:'1'}];
+    itens.forEach(it => {
+      const row = addRowAndWire(itensHost, rowItemTpl);
+      row.querySelector('input').value = it.nome || '';
+      row.querySelector('select').value = it.peso || '1';
+    });
+
+    const armasHost = sheetEl.querySelector('.f-armas-list');
+    armasHost.innerHTML = '';
+    const armas = (data.armas && data.armas.length) ? data.armas : [{nome:'', dano:''}];
+    armas.forEach(a => {
+      const row = addRowAndWire(armasHost, rowArmaTpl);
+      const inputs = row.querySelectorAll('input');
+      inputs[0].value = a.nome || '';
+      inputs[1].value = a.dano || '';
+    });
+
+    if(data.fotoPersonagem){
+      const img = sheetEl.querySelector('.f-foto-personagem-img');
+      img.src = data.fotoPersonagem;
+      img.closest('.portrait-frame').classList.add('has-photo');
+    }
+    if(data.fotoFada){
+      const img = sheetEl.querySelector('.f-foto-fada-img');
+      img.src = data.fotoFada;
+      img.closest('.portrait-frame').classList.add('has-photo');
+    }
+  }
+
+  function saveAll(){
+    try{
+      const tabs = Array.from(tabbar.querySelectorAll('.tab'));
+      const sheets = tabs.map(tab => serializeSheet(document.getElementById(tab.dataset.target)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        theme: document.body.classList.contains('dark') ? 'dark' : 'light',
+        sheets
+      }));
+    } catch(e){
+      console.warn('Não foi possível salvar as fichas neste navegador.', e);
+    }
+  }
+
+  function loadAll(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch(e){
+      console.warn('Não foi possível carregar fichas salvas.', e);
+      return null;
+    }
+  }
+
+  // ---------- criação de ficha ----------
+  function createSheet(name, data){
     counter++;
     const id = 'sheet-' + counter;
 
-    // tab
     const tab = document.createElement('button');
     tab.className = 'tab active';
     tab.type = 'button';
     tab.dataset.target = id;
     tab.innerHTML = `<span class="tab-label">${name}</span><span class="del" title="Excluir ficha">✕</span>`;
-    tabbar.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tabbar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     tabbar.insertBefore(tab, addTabBtn);
 
-    // sheet
     const sheetClone = sheetTpl.content.cloneNode(true);
     const sheetEl = sheetClone.querySelector('.sheet');
     sheetEl.id = id;
-    container.querySelectorAll('.sheet').forEach(s=>s.classList.remove('active'));
+    container.querySelectorAll('.sheet').forEach(s => s.classList.remove('active'));
     sheetEl.classList.add('active');
     container.appendChild(sheetClone);
 
     const mountedSheet = document.getElementById(id);
 
-    // name field <-> tab label
     const nomeInput = mountedSheet.querySelector('.f-nome');
     nomeInput.value = name;
     nomeInput.addEventListener('input', ()=>{
       tab.querySelector('.tab-label').textContent = nomeInput.value.trim() || 'Sem nome';
     });
 
-    // dynamic rows wiring
     const talentosHost = mountedSheet.querySelector('.f-talentos-list');
     wireRemovable(talentosHost, 'row-talento-template');
     wireAdd(mountedSheet.querySelector('.add-talento'), talentosHost, rowTalentoTpl);
@@ -681,8 +964,19 @@
     wireRemovable(armasHost, 'row-arma-template');
     wireAdd(mountedSheet.querySelector('.add-arma'), armasHost, rowArmaTpl);
 
+    wirePortrait(mountedSheet, '.f-foto-personagem-input', '.f-foto-personagem-img');
+    wirePortrait(mountedSheet, '.f-foto-fada-input', '.f-foto-fada-img');
+    wireRemovePhoto(mountedSheet);
 
-    // tab click / delete
+    // salva a ficha a qualquer digitação, marcação ou seleção
+    mountedSheet.addEventListener('input', scheduleSave);
+    mountedSheet.addEventListener('change', scheduleSave);
+
+    if(data){
+      populateSheet(mountedSheet, data);
+      tab.querySelector('.tab-label').textContent = (nomeInput.value || '').trim() || 'Sem nome';
+    }
+
     tab.addEventListener('click', (e)=>{
       if(e.target.classList.contains('del')){
         if(tabbar.querySelectorAll('.tab').length <= 1){
@@ -699,10 +993,11 @@
             document.getElementById(firstTab.dataset.target).classList.add('active');
           }
         }
+        scheduleSave();
         return;
       }
-      tabbar.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-      container.querySelectorAll('.sheet').forEach(s=>s.classList.remove('active'));
+      tabbar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      container.querySelectorAll('.sheet').forEach(s => s.classList.remove('active'));
       tab.classList.add('active');
       mountedSheet.classList.add('active');
     });
@@ -712,9 +1007,31 @@
 
   addTabBtn.addEventListener('click', ()=>{
     createSheet('Nova Personagem');
+    scheduleSave();
   });
 
-  createSheet('Minha Personagem');
+  themeToggle.addEventListener('click', ()=>{
+    setDark(!document.body.classList.contains('dark'));
+    scheduleSave();
+  });
+
+  // ---------- inicialização ----------
+  const saved = loadAll();
+  if(saved && Array.isArray(saved.sheets) && saved.sheets.length){
+    setDark(saved.theme === 'dark');
+    saved.sheets.forEach((sheetData, idx) => {
+      createSheet(sheetData.nome || ('Personagem ' + (idx + 1)), sheetData);
+    });
+    const firstTab = tabbar.querySelector('.tab');
+    tabbar.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    container.querySelectorAll('.sheet').forEach(s => s.classList.remove('active'));
+    firstTab.classList.add('active');
+    document.getElementById(firstTab.dataset.target).classList.add('active');
+  } else {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setDark(prefersDark);
+    createSheet('Minha Personagem');
+  }
 })();
 </script>
 
