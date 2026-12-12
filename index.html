@@ -144,10 +144,27 @@
   input[type=checkbox]{width:18px; height:18px; accent-color:var(--rose); cursor:pointer; flex:none;}
   @media (max-width:640px){ input[type=text], input[type=number], textarea, select{font-size:16px;} }
 
-  .id-grid{display:grid; grid-template-columns:2fr 1.4fr 1.4fr .8fr; gap:14px;}
+  .id-wrap{display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap;}
+  .id-grid{flex:1 1 240px; min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:14px; align-content:start;}
+  .id-grid .fld:first-child{grid-column:1/-1;}
   .id-grid .in-name{font-family:'Cormorant Garamond', serif; font-size:1.5rem; font-weight:700; color:var(--burgundy); padding:5px 11px;}
-  @media (max-width:920px){ .id-grid{grid-template-columns:1fr 1fr;} .id-grid .fld:first-child{grid-column:1/-1;} }
   @media (max-width:520px){ .id-grid{grid-template-columns:1fr;} }
+
+  .portraits{display:flex; gap:16px; flex-wrap:wrap; flex:none;}
+  .portrait{display:flex; flex-direction:column; align-items:center; gap:6px;}
+  .portrait-frame{
+    width:130px; height:165px; border-radius:18px; border:3px solid var(--gold);
+    outline:1px solid var(--rose-soft); outline-offset:3px; background:var(--surface-2);
+    display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:pointer;
+    transition:border-color .15s;
+  }
+  .portrait-frame:hover, .portrait-frame:focus-within{border-color:var(--rose);}
+  .portrait-frame img{width:100%; height:100%; object-fit:cover; display:block;}
+  .portrait-ph{display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--ink-soft); font-size:.78rem; font-weight:700; text-align:center; padding:0 10px;}
+  .portrait-ph svg{width:26px; height:26px; color:var(--rose);}
+  .portrait-label{font-family:'Cormorant Garamond', serif; font-weight:700; font-size:1.05rem; color:var(--burgundy);}
+  .portrait .btn{padding:3px 10px; font-size:.75rem;}
+  @media (max-width:520px){ .portraits{width:100%; justify-content:center; gap:14px;} .portrait-frame{width:104px; height:132px;} }
 
   /* ---------- atributos ---------- */
   .attrs{display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px;}
@@ -445,6 +462,7 @@ function newSheet(nome){
     dc:[false,false,false,false,false], dd:[false,false,false,false,false],
     inatas:'', niveis:[{on:false,texto:''},{on:false,texto:''},{on:false,texto:''},{on:false,texto:''}],
     notas:'',
+    fotos:{personagem:null, fada:null},
     conds:{},
     flags:{semCuraDescanso:false, magiaEsgotada:''},
     ui:{cat:'fis', dmg:'', tipo:'fisico', armor:true, shieldFails:false, heal:''},
@@ -891,11 +909,27 @@ function renderSheet(){
 
   sheetEl.innerHTML = `
   <section class="card">
+    <div class="id-wrap">
+    <div class="portraits">
+      ${[['personagem','Personagem'],['fada','Fada Madrinha']].map(([k,label])=>{
+        const src = s.fotos && typeof s.fotos[k] === 'string' && s.fotos[k].startsWith('data:image/') ? s.fotos[k] : '';
+        return `<div class="portrait">
+          <label class="portrait-frame" title="${src?'Trocar foto':'Adicionar foto'}">
+            ${src ? `<img src="${esc(src)}" alt="Foto: ${label}">`
+                  : `<span class="portrait-ph">${ICON.star}<span>Adicionar foto</span></span>`}
+            <input type="file" accept="image/*" class="sr" data-photo="${k}" aria-label="Foto: ${label}">
+          </label>
+          <span class="portrait-label">${label}</span>
+          ${src ? `<button class="btn sm" type="button" data-act="delphoto" data-k="${k}">Remover foto</button>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
     <div class="id-grid">
       <label class="fld"><span>Nome</span><input type="text" class="in-name" data-bind="nome" value="${esc(s.nome)}" placeholder="Nome da personagem"></label>
       <label class="fld"><span>Vestida como</span><input type="text" data-bind="veste" value="${esc(s.veste)}" placeholder="Como você está vestida"></label>
       <label class="fld"><span>Meu Dom</span><input type="text" data-bind="dom" value="${esc(s.dom)}" placeholder="Ex.: falar com pássaros"></label>
       <label class="fld"><span>Dinheiro</span><input type="text" data-bind="dinheiro" value="${esc(s.dinheiro)}" placeholder="0"></label>
+    </div>
     </div>
   </section>
 
@@ -1069,7 +1103,41 @@ sheetEl.addEventListener('input', e=>{
   save();
   refreshRegions();
 });
-sheetEl.addEventListener('change', e=>{
+function resizePhoto(file, maxDim, quality){
+  return new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      w = Math.round(w * scale); h = Math.round(h * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('imagem inválida')); };
+    img.src = url;
+  });
+}
+sheetEl.addEventListener('change', async e=>{
+  const photoInput = e.target.closest('[data-photo]');
+  if(photoInput){
+    const file = photoInput.files && photoInput.files[0];
+    const k = photoInput.dataset.photo;
+    const s = cur();
+    photoInput.value = '';
+    if(!file) return;
+    try{
+      const data = await resizePhoto(file, 520, 0.85);
+      if(!s.fotos) s.fotos = {personagem:null, fada:null};
+      s.fotos[k] = data;
+      save(true);
+      rerender();
+    }catch(err){ toast('Não consegui abrir essa imagem.'); }
+    return;
+  }
   const el = e.target.closest('[data-bind]');
   if(!el) return;
   const s = cur();
@@ -1167,6 +1235,7 @@ function act(a, k, v){
     }
     case 'endturn': endTurn(s); break;
     case 'clearlog': s.log = []; break;
+    case 'delphoto': if(s.fotos) s.fotos[k] = null; break;
 
     /* ---- listas ---- */
     case 'addrow':
@@ -1199,6 +1268,7 @@ function toast(msg){
   clearTimeout(toastT); toastT = setTimeout(()=>toastEl.classList.remove('show'), 2600);
 }
 function slug(s){ return (String(s||'ficha').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()) || 'ficha'; }
+function hasPhotos(s){ return !!(s.fotos && (s.fotos.personagem || s.fotos.fada)); }
 function stripForShare(s){ const c = JSON.parse(JSON.stringify(s)); delete c.log; delete c.id; return c; }
 function download(name, obj){
   const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
@@ -1246,7 +1316,9 @@ function fromB64u(str){
   return out;
 }
 async function encodeSheet(s){
-  const bytes = new TextEncoder().encode(JSON.stringify(stripForShare(s)));
+  const share = stripForShare(s);
+  delete share.fotos; // fotos deixariam o link grande demais; vão no arquivo .json
+  const bytes = new TextEncoder().encode(JSON.stringify(share));
   if('CompressionStream' in window){
     try{
       const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
@@ -1266,7 +1338,7 @@ async function decodeSheet(code){
 }
 async function shareLink(s){
   const url = location.href.split('#')[0] + '#ficha=' + await encodeSheet(s);
-  try{ await navigator.clipboard.writeText(url); toast('Link copiado! Abra em qualquer navegador para carregar a ficha.'); }
+  try{ await navigator.clipboard.writeText(url); toast(hasPhotos(s) ? 'Link copiado! (As fotos não vão no link — use Baixar ficha para levá-las.)' : 'Link copiado! Abra em qualquer navegador para carregar a ficha.'); }
   catch(e){ window.prompt('Copie o link da ficha:', url); }
 }
 async function importFromHash(){
