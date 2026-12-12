@@ -301,6 +301,24 @@
   .sec-label{font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); margin:16px 0 8px;}
   .sec-label:first-child{margin-top:0;}
 
+  /* ---------- rolagens / vida rápida ---------- */
+  .roller-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+  .roller-row input[type=text]{width:150px;}
+  .roll-result{margin-top:12px; padding:10px 14px; border-radius:12px; background:var(--rose-soft); color:var(--ink); font-weight:700; font-size:.95rem;}
+  .roll-result:empty{display:none;}
+  .btn.roll{padding:4px 9px; font-size:.78rem;}
+  .attr-row .btn.roll{margin-left:auto;}
+  .hp-quick{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;}
+  .hp-quick .btn{min-width:48px; font-weight:800;}
+  .die-ctl{display:flex; gap:6px; margin-top:8px; align-items:center;}
+  .dom-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:20px; align-items:start;}
+  .lvl-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .lvl-grid .lvl{margin-top:0;}
+  @media (max-width:920px){ .dom-grid,.lvl-grid{grid-template-columns:minmax(0,1fr);} }
+  textarea.grow{min-height:130px; overflow:hidden; resize:vertical;}
+  textarea.grow.big{min-height:300px;}
+  textarea.grow.lv{min-height:110px;}
+
   footer{text-align:center; color:var(--ink-faint); font-size:.82rem; padding:0 16px 40px; max-width:760px; margin:0 auto;}
 
   .toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); opacity:0; pointer-events:none;
@@ -465,7 +483,7 @@ function newSheet(nome){
     fotos:{personagem:null, fada:null},
     conds:{},
     flags:{semCuraDescanso:false, magiaEsgotada:''},
-    ui:{cat:'fis', dmg:'', tipo:'fisico', armor:true, shieldFails:false, heal:''},
+    ui:{cat:'fis', dmg:'', tipo:'fisico', armor:true, shieldFails:false, heal:'', expr:'', last:''},
     log:[],
   };
 }
@@ -597,7 +615,37 @@ function perTurnDamage(s, eff){
 function log(s, msg){
   const t = new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   s.log.unshift(`${t} — ${msg}`);
-  s.log = s.log.slice(0, 8);
+  s.log = s.log.slice(0, 15);
+}
+
+/* ---- rolagens ---- */
+function rollExpr(str){
+  str = String(str||'').replace(/\s+/g,'').toLowerCase().replace(/−/g,'-');
+  if(!str) return null;
+  const terms = str.match(/[+-]?[^+-]+/g);
+  if(!terms || terms.join('') !== str) return null;
+  let total = 0, text = '';
+  for(let i=0;i<terms.length;i++){
+    const sign = terms[i][0]==='-' ? -1 : 1, body = terms[i].replace(/^[+-]/,'');
+    const pre = i===0 ? (sign<0?'−':'') : (sign<0?' − ':' + ');
+    let m = body.match(/^(\d*)d(\d+)$/);
+    if(m){
+      const count = m[1]==='' ? 1 : Number(m[1]), sides = Number(m[2]);
+      if(count<1 || count>100 || sides<2 || sides>1000) return null;
+      const rs = Array.from({length:count}, ()=>roll(sides));
+      total += sign * rs.reduce((a,b)=>a+b,0);
+      text += `${pre}${count>1?count:''}d${sides} [${rs.join(', ')}]`;
+    } else if(/^\d+$/.test(body)){
+      total += sign * Number(body); text += pre + body;
+    } else return null;
+  }
+  return {total, text};
+}
+function announce(s, label, text, total){
+  const msg = `${label}: ${text} = ${total}`;
+  s.ui.last = '🎲 ' + msg;
+  log(s, msg);
+  toast('🎲 ' + msg);
 }
 
 /* perde vida (vida temporária primeiro). Retorna texto extra para o registro. */
@@ -933,6 +981,16 @@ function renderSheet(){
     </div>
   </section>
 
+  <section class="card">
+    <div class="card-h"><h2>${ICON.spark} Rolar dados</h2><p class="sub">Escolha um dado ou digite uma expressão (ex.: 2d6+3)</p></div>
+    <div class="roller-row">
+      ${[4,6,8,10,12,20].map(d=>`<button class="btn sm" type="button" data-act="rolld" data-k="${d}">d${d}</button>`).join('')}
+      <input type="text" data-bind="ui.expr" value="${esc(s.ui.expr)}" placeholder="2d6+3" aria-label="Expressão de dados">
+      <button class="btn sm primary" type="button" data-act="rollexpr">Rolar</button>
+    </div>
+    <div class="roll-result">${esc(s.ui.last)}</div>
+  </section>
+
   <div class="two-col">
     <section class="card">
       <div class="card-h"><h2>${ICON.star} Atributos</h2><p class="sub">Valor de 1 a 20 → modificador automático</p></div>
@@ -943,6 +1001,7 @@ function renderSheet(){
             <div class="attr-row">
               <input type="number" min="1" max="20" data-type="num" data-bind="attrs.${a.k}" value="${esc(s.attrs[a.k])}" aria-label="${a.n}">
               <div class="mod" data-region="mod-${a.k}"></div>
+              <button class="btn roll" type="button" data-act="rollattr" data-k="${a.k}" title="Rolar d20 + modificador">🎲 Rolar</button>
             </div>
             <div class="attr-uses">${a.u}</div>
             <div class="fx" data-region="fx-${a.k}"></div>
@@ -957,6 +1016,12 @@ function renderSheet(){
     <section class="card">
       <div class="card-h"><h2>${ICON.heart} Vida e estado</h2></div>
       ${R('hp')}
+      <div class="hp-quick" aria-label="Ajustar vida">
+        <button class="btn sm danger" type="button" data-act="hp" data-v="-5">−5</button>
+        <button class="btn sm danger" type="button" data-act="hp" data-v="-1">− 1</button>
+        <button class="btn sm good" type="button" data-act="hp" data-v="1">+ 1</button>
+        <button class="btn sm good" type="button" data-act="hp" data-v="5">+5</button>
+      </div>
       <div class="stat-grid">
         <label class="fld"><span>Vida atual</span><input type="number" data-type="num" data-bind="vida.atual" value="${esc(s.vida.atual)}" placeholder="—"></label>
         <label class="fld"><span>Vida máx.</span><input type="number" min="0" data-type="num" data-bind="vida.max" value="${esc(s.vida.max)}" placeholder="—"></label>
@@ -999,25 +1064,41 @@ function renderSheet(){
     </div>
   </section>
 
-  <div class="cols-2">
-    <section class="card">
-      <div class="card-h"><h2>${ICON.spark} Meu Dom</h2></div>
-      <p class="hint">Um Dado de Dom (d6) por nível. Em 1-2-3 pode rolar de novo; em 4-5-6 o dado é gasto até Descansar. Rolar o dobro causa um Acidente.</p>
-      <div class="dice-row">${s.dd.map((v,i)=>`<label class="die"><span>${i<4?i+1:'extra'}</span><input type="checkbox" data-bind="dd.${i}" ${v?'checked':''}></label>`).join('')}</div>
-      <div class="sec-label">Habilidades inatas (use a qualquer momento)</div>
-      <textarea data-bind="inatas" placeholder="Descreva as habilidades inatas…">${esc(s.inatas)}</textarea>
-      <div class="sec-label">Habilidades especiais por nível</div>
-      ${s.niveis.map((lv,i)=>`
-        <div class="lvl">
-          <label class="lvl-h"><input type="checkbox" data-bind="niveis.${i}.on" ${lv.on?'checked':''}> Nível ${i+1}</label>
-          <textarea data-bind="niveis.${i}.texto" placeholder="Habilidade especial de nível ${i+1}…">${esc(lv.texto)}</textarea>
-        </div>`).join('')}
-    </section>
+  <section class="card">
+    <div class="card-h"><h2>${ICON.spark} Meu Dom</h2></div>
+    <p class="hint">Um Dado de Dom (d6) por nível. Em 1-2-3 pode rolar de novo; em 4-5-6 o dado é gasto até Descansar. Rolar o dobro causa um Acidente.</p>
+    <div class="dice-row">${s.dd.map((v,i)=>`<label class="die"><span>${i+1}</span><input type="checkbox" data-bind="dd.${i}" ${v?'checked':''}></label>`).join('')}</div>
+    <div class="die-ctl">
+      <button class="btn sm" type="button" data-act="adddie" data-k="dd">+ Dado</button>
+      <button class="btn sm" type="button" data-act="deldie" data-k="dd">− Dado</button>
+      <button class="btn sm" type="button" data-act="rolld" data-k="6" title="Rolar um d6 de Dom">🎲 Rolar d6</button>
+    </div>
+    <div class="dom-grid" style="margin-top:6px">
+      <div>
+        <div class="sec-label">Habilidades inatas (use a qualquer momento)</div>
+        <textarea class="grow big" data-bind="inatas" placeholder="Descreva as habilidades inatas…">${esc(s.inatas)}</textarea>
+      </div>
+      <div>
+        <div class="sec-label">Habilidades especiais por nível</div>
+        <div class="lvl-grid">${s.niveis.map((lv,i)=>`
+          <div class="lvl">
+            <label class="lvl-h"><input type="checkbox" data-bind="niveis.${i}.on" ${lv.on?'checked':''}> Nível ${i+1}</label>
+            <textarea class="grow lv" data-bind="niveis.${i}.texto" placeholder="Habilidade especial de nível ${i+1}…">${esc(lv.texto)}</textarea>
+          </div>`).join('')}</div>
+      </div>
+    </div>
+  </section>
 
+  <div class="cols-2">
     <section class="card">
       <div class="card-h"><h2>${ICON.heart} Coração</h2></div>
       <p class="hint">Dados de Coração: um d4 por nível. Use para curar num piquenique ou ajudar o teste falho de uma amiga. Reabastecem ao Descansar.</p>
-      <div class="dice-row">${s.dc.map((v,i)=>`<label class="die"><span>${i<4?i+1:'extra'}</span><input type="checkbox" data-bind="dc.${i}" ${v?'checked':''}></label>`).join('')}</div>
+      <div class="dice-row">${s.dc.map((v,i)=>`<label class="die"><span>${i+1}</span><input type="checkbox" data-bind="dc.${i}" ${v?'checked':''}></label>`).join('')}</div>
+      <div class="die-ctl">
+        <button class="btn sm" type="button" data-act="adddie" data-k="dc">+ Dado</button>
+        <button class="btn sm" type="button" data-act="deldie" data-k="dc">− Dado</button>
+        <button class="btn sm" type="button" data-act="rolld" data-k="4" title="Rolar um d4 de Coração">🎲 Rolar d4</button>
+      </div>
       <div class="sec-label">Aflições</div>
       <div class="checks">
         <label class="check"><input type="checkbox" data-bind="aflicoes.cansada" ${s.aflicoes.cansada?'checked':''}> Cansada <small>(Determinação)</small></label>
@@ -1033,9 +1114,7 @@ function renderSheet(){
         <button class="btn icon" type="button" data-act="delrow" data-k="talentos" data-v="${i}" aria-label="Remover talento">✕</button></div>`).join('')}</div>
       <button class="btn sm" type="button" data-act="addrow" data-k="talentos" style="margin-top:8px">+ Talento</button>
     </section>
-  </div>
 
-  <div class="cols-2">
     <section class="card">
       <div class="card-h"><h2>${ICON.bag} Minhas coisas</h2></div>
       <p class="hint">Itens minúsculos não contam; volumosos contam como dois.</p>
@@ -1050,21 +1129,30 @@ function renderSheet(){
       <button class="btn sm" type="button" data-act="addrow" data-k="itens" style="margin-top:8px">+ Item</button>
       <p class="carga" data-region="carga"></p>
     </section>
+  </div>
 
+  <div class="cols-2">
     <section class="card">
       <div class="card-h"><h2>${ICON.shield} Armas</h2></div>
       <div class="rows">${s.armas.map((a,i)=>`
         <div class="row"><input type="text" data-bind="armas.${i}.nome" value="${esc(a.nome)}" placeholder="Ex.: Espada curta">
           <input type="text" class="dmg" data-bind="armas.${i}.dano" value="${esc(a.dano)}" placeholder="Dano (d6)" aria-label="Dado de dano">
+          <button class="btn roll" type="button" data-act="rollweapon" data-v="${i}" title="Rolar dano">🎲 Dano</button>
           <button class="btn icon" type="button" data-act="delrow" data-k="armas" data-v="${i}" aria-label="Remover arma">✕</button></div>`).join('')}</div>
       <button class="btn sm" type="button" data-act="addrow" data-k="armas" style="margin-top:8px">+ Arma</button>
-
-      <div class="sec-label" style="margin-top:22px">Anotações</div>
-      <textarea data-bind="notas" placeholder="História, aliados, segredos, o que o mestre falou…" style="min-height:110px">${esc(s.notas)}</textarea>
     </section>
+
+    <section class="card">
+      <div class="card-h"><h2>${ICON.quill} Anotações</h2></div>
+      <textarea class="grow" data-bind="notas" placeholder="História, aliados, segredos, o que o mestre falou…" style="min-height:160px">${esc(s.notas)}</textarea>
+    </section>
+  </div>
   </div>`;
   refreshRegions();
+  growAll();
 }
+function autoGrow(el){ el.style.height='auto'; el.style.height=Math.max(el.scrollHeight, 0)+'px'; }
+function growAll(){ sheetEl.querySelectorAll('textarea.grow').forEach(autoGrow); }
 
 function renderAll(){ renderTabs(); renderSheet(); }
 
@@ -1100,6 +1188,7 @@ sheetEl.addEventListener('input', e=>{
   if(!el || el.type === 'checkbox' || el.tagName === 'SELECT') return;
   const s = cur();
   setPath(s, el.dataset.bind, readBound(el));
+  if(el.tagName==='TEXTAREA' && el.classList.contains('grow')) autoGrow(el);
   save();
   refreshRegions();
 });
@@ -1157,6 +1246,7 @@ sheetEl.addEventListener('keydown', e=>{
   const b = e.target.dataset && e.target.dataset.bind;
   if(b === 'ui.dmg'){ e.preventDefault(); act('dmg'); }
   if(b === 'ui.heal'){ e.preventDefault(); act('heal'); }
+  if(b === 'ui.expr'){ e.preventDefault(); act('rollexpr'); }
 });
 tabsEl.addEventListener('keydown', e=>{
   if((e.key==='Enter' || e.key===' ') && e.target.classList.contains('tab') && e.target.dataset.act==='select'){ e.preventDefault(); act('select', e.target.dataset.k); }
@@ -1233,6 +1323,40 @@ function act(a, k, v){
       s.ui.heal = '';
       break;
     }
+    case 'hp': {
+      const d = Number(v);
+      if(s.vida.atual === null || s.vida.atual === ''){ if(d < 0){ toast('Preencha a vida atual primeiro.'); return; } s.vida.atual = 0; }
+      if(d < 0){ const extra = loseHp(s, -d); log(s, `Vida −${-d}${extra}`); }
+      else { const got = heal(s, d); log(s, `Vida +${got}${got<d?' (chegou ao máximo)':''}`); }
+      break;
+    }
+
+    /* ---- rolagens ---- */
+    case 'rolld': { const r = rollExpr('1d'+k); announce(s, 'd'+k, r.text, r.total); break; }
+    case 'rollexpr': {
+      const r = rollExpr(s.ui.expr);
+      if(!r){ toast('Não entendi. Use algo como 2d6+3.'); return; }
+      announce(s, 'Rolagem', r.text, r.total); break;
+    }
+    case 'rollattr': {
+      const a = ATTR[k], eff2 = effective(s);
+      const ms = modsFor(s, eff2, k);
+      const base = modOf(s.attrs[k]), gen = ms.filter(m=>!m.sit).reduce((t,m)=>t+m.v, 0);
+      const d = roll(20), mod = base + gen;
+      let text = `d20 [${d}] ${mod<0?'−':'+'} ${Math.abs(mod)}`;
+      const sit = ms.filter(m=>m.sit).map(m=>`${fmtMod(m.v)} em ${m.sit}`);
+      if(sit.length) text += ` (situacional: ${sit.join('; ')})`;
+      announce(s, a.n, text, d + mod); break;
+    }
+    case 'rollweapon': {
+      const w = s.armas[Number(v)]; if(!w) return;
+      const m = String(w.dano||'').match(/\d*d\d+(?:\s*[+\-−]\s*\d+)?/i);
+      const r = m && rollExpr(m[0]);
+      if(!r){ toast('Escreva o dano da arma como d6 ou 2d6+1.'); return; }
+      announce(s, 'Dano · ' + (w.nome.trim() || 'Arma'), r.text, r.total); break;
+    }
+    case 'adddie': if(s[k].length < 12) s[k].push(false); break;
+    case 'deldie': if(s[k].length > 1) s[k].pop(); break;
     case 'endturn': endTurn(s); break;
     case 'clearlog': s.log = []; break;
     case 'delphoto': if(s.fotos) s.fotos[k] = null; break;
