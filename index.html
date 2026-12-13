@@ -319,6 +319,30 @@
   textarea.grow.big{min-height:300px;}
   textarea.grow.lv{min-height:110px;}
 
+  /* ---------- gaveta de rolagens ---------- */
+  .dr-tab{position:fixed; right:0; top:42%; z-index:40; writing-mode:vertical-rl; transform:rotate(180deg);
+    background:var(--rose); color:var(--on-rose,#fff); border:none; padding:16px 9px; border-radius:0 12px 12px 0;
+    font-weight:800; font-size:.9rem; cursor:pointer; box-shadow:var(--shadow); letter-spacing:.06em;}
+  .drawer{position:fixed; top:0; right:0; bottom:0; width:min(340px,92vw); z-index:45; background:var(--surface);
+    border-left:1px solid var(--line); box-shadow:-12px 0 40px -18px rgba(0,0,0,.5); padding:18px;
+    transform:translateX(105%); transition:transform .25s; display:flex; flex-direction:column; gap:12px; overflow-y:auto;}
+  .drawer.open{transform:none;}
+  .drawer h2{margin:0; font-size:1.5rem; color:var(--burgundy); display:flex; justify-content:space-between; align-items:center;}
+  .dr-big{font-family:'Cormorant Garamond',serif; font-size:3.2rem; font-weight:700; color:var(--burgundy); text-align:center; line-height:1;}
+  .dr-big small{display:block; font-family:'Nunito Sans',sans-serif; font-size:.78rem; color:var(--ink-soft); font-weight:600; margin-top:6px;}
+  .dr-dice{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+  .dr-hist{margin:0; padding:0; list-style:none; font-size:.82rem; color:var(--ink-soft); display:flex; flex-direction:column; gap:4px;}
+  .dr-hist b{color:var(--ink);}
+
+  /* ---------- lista de habilidades ---------- */
+  .hab{border:1px solid var(--line); border-radius:12px; background:var(--surface); margin-top:8px; overflow:hidden;}
+  .hab-h{display:flex; align-items:center; gap:6px; padding:4px 6px 4px 4px;}
+  .hab-t{flex:1; display:flex; align-items:center; gap:8px; border:none; background:none; cursor:pointer; text-align:left; color:var(--ink); font-weight:800; font-size:.95rem; padding:8px; min-width:0;}
+  .hab-t i{font-style:normal; color:var(--rose); transition:transform .15s; flex:none;}
+  .hab.open .hab-t i{transform:rotate(90deg);}
+  .hab-b{padding:0 12px 12px; display:flex; flex-direction:column; gap:8px;}
+  .hab-add{display:flex; gap:8px; margin-top:8px;}
+
   footer{text-align:center; color:var(--ink-faint); font-size:.82rem; padding:0 16px 40px; max-width:760px; margin:0 auto;}
 
   .toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); opacity:0; pointer-events:none;
@@ -362,6 +386,24 @@
   As fichas são salvas automaticamente neste navegador. Para levar para outro navegador ou aparelho,
   use <b>Copiar link da ficha</b> (abre já preenchida) ou <b>Baixar ficha</b> e depois <b>Importar arquivo</b>.
 </footer>
+<button class="dr-tab" type="button" data-act="drawer">🎲 Rolagens</button>
+<aside class="drawer" id="drawer" aria-label="Rolagens avulsas">
+  <h2>Rolagens <button class="btn sm" type="button" data-act="drawer">Fechar</button></h2>
+  <div class="dr-dice">
+    <button class="btn" type="button" data-act="drolld" data-k="4">d4</button>
+    <button class="btn" type="button" data-act="drolld" data-k="6">d6</button>
+    <button class="btn" type="button" data-act="drolld" data-k="8">d8</button>
+    <button class="btn" type="button" data-act="drolld" data-k="10">d10</button>
+    <button class="btn" type="button" data-act="drolld" data-k="12">d12</button>
+    <button class="btn" type="button" data-act="drolld" data-k="20">d20</button>
+  </div>
+  <div class="roller-row">
+    <input type="text" id="drExpr" placeholder="2d6+3" aria-label="Expressão de dados" style="flex:1">
+    <button class="btn primary" type="button" data-act="drollexpr">Rolar</button>
+  </div>
+  <div class="dr-big" id="drBig">—</div>
+  <ul class="dr-hist" id="drHist"></ul>
+</aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -478,7 +520,7 @@ function newSheet(nome){
     trauma:[false,false,false],
     talentos:[''], itens:[{nome:'', peso:1}], armas:[{nome:'', dano:''}],
     dc:[false,false,false,false,false], dd:[false,false,false,false,false],
-    inatas:'', niveis:[{on:false,texto:''},{on:false,texto:''},{on:false,texto:''},{on:false,texto:''}],
+    inatas:'', habInatas:[], niveis:[{on:false,texto:'',hab:[]},{on:false,texto:'',hab:[]},{on:false,texto:'',hab:[]},{on:false,texto:'',hab:[]}],
     notas:'',
     fotos:{personagem:null, fada:null},
     conds:{},
@@ -502,7 +544,15 @@ function hydrate(raw){
   const s = fillDefaults(newSheet(), isPlain(raw) ? raw : {});
   if(!isPlain(s.conds)) s.conds = {};
   for(const k of Object.keys(s.conds)) if(!COND[k] || !isPlain(s.conds[k])) delete s.conds[k];
-  ['talentos','itens','armas','dc','dd','niveis','trauma','log'].forEach(k=>{ if(!Array.isArray(s[k])) s[k] = newSheet()[k]; });
+  ['talentos','itens','armas','dc','dd','niveis','trauma','log','habInatas'].forEach(k=>{ if(!Array.isArray(s[k])) s[k] = newSheet()[k]; });
+  if(typeof s.inatas === 'string' && s.inatas.trim()){ s.habInatas.push({nome:'Habilidades inatas (anotação anterior)', desc:s.inatas, open:false}); }
+  s.inatas = '';
+  s.niveis.forEach((lv,i)=>{
+    if(!isPlain(lv)) lv = s.niveis[i] = {on:false,texto:'',hab:[]};
+    if(!Array.isArray(lv.hab)) lv.hab = [];
+    if(typeof lv.texto === 'string' && lv.texto.trim()){ lv.hab.push({nome:'Nível '+(i+1)+' (anotação anterior)', desc:lv.texto, open:false}); }
+    lv.texto = '';
+  });
   return s;
 }
 
@@ -641,6 +691,16 @@ function rollExpr(str){
   }
   return {total, text};
 }
+const rollHist = [];
+function drawerRoll(expr){
+  const r = rollExpr(expr);
+  if(!r){ toast('Não entendi. Use algo como 2d6+3.'); return; }
+  rollHist.unshift({e:String(expr).trim(), r});
+  rollHist.length = Math.min(rollHist.length, 12);
+  document.getElementById('drBig').innerHTML = `${r.total}<small>${esc(r.text)}</small>`;
+  document.getElementById('drHist').innerHTML = rollHist.map(h=>`<li><b>${h.r.total}</b> · ${esc(h.r.text)}</li>`).join('');
+}
+document.getElementById('drExpr').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); drawerRoll(e.target.value); } });
 function announce(s, label, text, total){
   const msg = `${label}: ${text} = ${total}`;
   s.ui.last = '🎲 ' + msg;
@@ -948,6 +1008,22 @@ function condCard(s, eff, d){
   </div>`;
 }
 
+/* ---- habilidades (lista com nome + descrição expansível) ---- */
+function habList(s,k){ return k==='i' ? s.habInatas : (s.niveis[Number(k.slice(1))]||{}).hab; }
+function habPath(k,i){ return k==='i' ? `habInatas.${i}` : `niveis.${k.slice(1)}.hab.${i}`; }
+function habBlock(s,k){
+  const list = habList(s,k) || [];
+  return list.map((h,i)=>{
+    const p = habPath(k,i);
+    return `<div class="hab ${h.open?'open':''}">
+      <div class="hab-h"><button class="hab-t" type="button" data-act="habtoggle" data-k="${k}" data-v="${i}" aria-expanded="${!!h.open}"><i>▶</i><span>${esc(h.nome||'Sem nome')}</span></button>
+        <button class="btn icon" type="button" data-act="habdel" data-k="${k}" data-v="${i}" aria-label="Remover habilidade">✕</button></div>
+      ${h.open ? `<div class="hab-b"><input type="text" data-bind="${p}.nome" value="${esc(h.nome)}" aria-label="Nome da habilidade">
+        <textarea class="grow" data-bind="${p}.desc" placeholder="Descrição da habilidade…">${esc(h.desc)}</textarea></div>` : ''}
+    </div>`;
+  }).join('') + `<div class="hab-add"><input type="text" data-habadd="${k}" placeholder="Nome da habilidade + Enter" aria-label="Nova habilidade"><button class="btn sm" type="button" data-act="habadd" data-k="${k}">+</button></div>`;
+}
+
 function renderSheet(){
   const s = cur(), eff = effective(s);
   const cat = CATS.find(c=>c.id===s.ui.cat) ? s.ui.cat : (s.ui.cat==='ativas' ? 'ativas' : 'fis');
@@ -979,16 +1055,6 @@ function renderSheet(){
       <label class="fld"><span>Dinheiro</span><input type="text" data-bind="dinheiro" value="${esc(s.dinheiro)}" placeholder="0"></label>
     </div>
     </div>
-  </section>
-
-  <section class="card">
-    <div class="card-h"><h2>${ICON.spark} Rolar dados</h2><p class="sub">Escolha um dado ou digite uma expressão (ex.: 2d6+3)</p></div>
-    <div class="roller-row">
-      ${[4,6,8,10,12,20].map(d=>`<button class="btn sm" type="button" data-act="rolld" data-k="${d}">d${d}</button>`).join('')}
-      <input type="text" data-bind="ui.expr" value="${esc(s.ui.expr)}" placeholder="2d6+3" aria-label="Expressão de dados">
-      <button class="btn sm primary" type="button" data-act="rollexpr">Rolar</button>
-    </div>
-    <div class="roll-result">${esc(s.ui.last)}</div>
   </section>
 
   <div class="two-col">
@@ -1076,14 +1142,14 @@ function renderSheet(){
     <div class="dom-grid" style="margin-top:6px">
       <div>
         <div class="sec-label">Habilidades inatas (use a qualquer momento)</div>
-        <textarea class="grow big" data-bind="inatas" placeholder="Descreva as habilidades inatas…">${esc(s.inatas)}</textarea>
+        ${habBlock(s,'i')}
       </div>
       <div>
         <div class="sec-label">Habilidades especiais por nível</div>
         <div class="lvl-grid">${s.niveis.map((lv,i)=>`
           <div class="lvl">
             <label class="lvl-h"><input type="checkbox" data-bind="niveis.${i}.on" ${lv.on?'checked':''}> Nível ${i+1}</label>
-            <textarea class="grow lv" data-bind="niveis.${i}.texto" placeholder="Habilidade especial de nível ${i+1}…">${esc(lv.texto)}</textarea>
+            ${habBlock(s,'n'+i)}
           </div>`).join('')}</div>
       </div>
     </div>
@@ -1246,7 +1312,10 @@ sheetEl.addEventListener('keydown', e=>{
   const b = e.target.dataset && e.target.dataset.bind;
   if(b === 'ui.dmg'){ e.preventDefault(); act('dmg'); }
   if(b === 'ui.heal'){ e.preventDefault(); act('heal'); }
-  if(b === 'ui.expr'){ e.preventDefault(); act('rollexpr'); }
+  
+});
+sheetEl.addEventListener('keydown', e=>{
+  if(e.key === 'Enter' && e.target.dataset && e.target.dataset.habadd){ e.preventDefault(); act('habadd', e.target.dataset.habadd); }
 });
 tabsEl.addEventListener('keydown', e=>{
   if((e.key==='Enter' || e.key===' ') && e.target.classList.contains('tab') && e.target.dataset.act==='select'){ e.preventDefault(); act('select', e.target.dataset.k); }
@@ -1333,11 +1402,6 @@ function act(a, k, v){
 
     /* ---- rolagens ---- */
     case 'rolld': { const r = rollExpr('1d'+k); announce(s, 'd'+k, r.text, r.total); break; }
-    case 'rollexpr': {
-      const r = rollExpr(s.ui.expr);
-      if(!r){ toast('Não entendi. Use algo como 2d6+3.'); return; }
-      announce(s, 'Rolagem', r.text, r.total); break;
-    }
     case 'rollattr': {
       const a = ATTR[k], eff2 = effective(s);
       const ms = modsFor(s, eff2, k);
@@ -1355,6 +1419,21 @@ function act(a, k, v){
       if(!r){ toast('Escreva o dano da arma como d6 ou 2d6+1.'); return; }
       announce(s, 'Dano · ' + (w.nome.trim() || 'Arma'), r.text, r.total); break;
     }
+    case 'habadd': {
+      const inp = sheetEl.querySelector(`[data-habadd="${k}"]`);
+      const nome = inp ? inp.value.trim() : '';
+      if(!nome){ toast('Digite o nome da habilidade.'); return; }
+      habList(s,k).push({nome, desc:'', open:false});
+      save(); rerender();
+      { const i2 = sheetEl.querySelector(`[data-habadd="${k}"]`); if(i2) i2.focus(); }
+      return;
+    }
+    case 'habtoggle': { const h = habList(s,k)[Number(v)]; if(h) h.open = !h.open; break; }
+    case 'habdel': { const l = habList(s,k), h = l[Number(v)]; if(!h) return;
+      if(!(h.desc||'').trim() || confirm(`Remover “${h.nome||'habilidade'}”?`)) l.splice(Number(v),1); break; }
+    case 'drawer': document.getElementById('drawer').classList.toggle('open'); return;
+    case 'drolld': drawerRoll('1d'+k); return;
+    case 'drollexpr': drawerRoll(document.getElementById('drExpr').value); return;
     case 'adddie': if(s[k].length < 12) s[k].push(false); break;
     case 'deldie': if(s[k].length > 1) s[k].pop(); break;
     case 'endturn': endTurn(s); break;
